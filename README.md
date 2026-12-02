@@ -12,10 +12,10 @@ castor composer require opencolibri/starter-fixtures
 
 Or install every Colibri Starter package at once with `opencolibri/starter`.
 
-Read the [documentation](https://github.com/opencolibri/colibri-starter/blob/main/docs/datasets/index.md) for usage.
+Read the [documentation](https://github.com/opencolibri/starter/blob/main/docs/datasets/index.md) for usage.
 
 ## Contributing
 
 This repository is a **read-only split** of the
-[opencolibri/colibri-starter](https://github.com/opencolibri/colibri-starter) monorepo.
+[opencolibri/starter](https://github.com/opencolibri/starter) monorepo.
 Please open issues and pull requests there.
