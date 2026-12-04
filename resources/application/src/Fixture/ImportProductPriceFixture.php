@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Fixture;
 
-use App\Entity\Product\Product;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
 use Sylius\Bundle\FixturesBundle\Fixture\AbstractFixture;
@@ -16,6 +15,7 @@ use Sylius\Component\Core\Model\ProductVariantInterface;
 use Sylius\Component\Core\Repository\ProductRepositoryInterface;
 use Sylius\Resource\Factory\FactoryInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 
 final class ImportProductPriceFixture extends AbstractFixture
@@ -32,6 +32,8 @@ final class ImportProductPriceFixture extends AbstractFixture
         private readonly ProductRepositoryInterface $productRepository,
         private readonly ChannelRepositoryInterface $channelRepository,
         private readonly FactoryInterface $channelPricingFactory,
+        #[Autowire(param: 'sylius.model.product.class')]
+        private readonly string $productClass,
     ) {
         $this->optionsResolver = (new OptionsResolver())
             ->setDefault('custom', [])
@@ -57,7 +59,7 @@ final class ImportProductPriceFixture extends AbstractFixture
 
     private function getObjectManager(): ObjectManager
     {
-        $manager = $this->managerRegistry->getManagerForClass(Product::class);
+        $manager = $this->managerRegistry->getManagerForClass($this->productClass);
 
         if (!$manager instanceof ObjectManager) {
             throw new \RuntimeException('Could not resolve Doctrine manager for Product.');

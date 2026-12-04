@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace App\Fixture;
 
-use App\Entity\Taxonomy\Taxon;
 use Doctrine\ORM\EntityManagerInterface;
 use Sylius\Bundle\FixturesBundle\Fixture\AbstractFixture;
 use Sylius\Component\Channel\Repository\ChannelRepositoryInterface;
 use Sylius\Component\Core\Model\ChannelInterface;
 use Sylius\Component\Core\Model\PaymentMethodInterface;
 use Sylius\Component\Core\Model\ShippingMethodInterface;
+use Sylius\Component\Core\Model\TaxonInterface;
 use Sylius\Component\Core\Repository\PaymentMethodRepositoryInterface;
 use Sylius\Component\Core\Repository\ShippingMethodRepositoryInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
@@ -66,8 +66,8 @@ final class ImportChannelAccessFixture extends AbstractFixture
             $menuTaxonCode = trim((string) ($item['menu_taxon'] ?? ''));
 
             if ('' !== $menuTaxonCode) {
-                /** @var Taxon|null $menuTaxon */
-                $menuTaxon = $this->entityManager->getRepository(Taxon::class)->findOneBy(['code' => $menuTaxonCode]);
+                /** @var TaxonInterface|null $menuTaxon */
+                $menuTaxon = $this->entityManager->getRepository(TaxonInterface::class)->findOneBy(['code' => $menuTaxonCode]);
 
                 if (null !== $menuTaxon) {
                     $channel->setMenuTaxon($menuTaxon);

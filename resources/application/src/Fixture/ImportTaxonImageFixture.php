@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Fixture;
 
-use App\Entity\Taxonomy\TaxonImage;
 use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\ObjectManager;
 use Sylius\Bundle\FixturesBundle\Fixture\AbstractFixture;
@@ -14,6 +13,7 @@ use Sylius\Component\Core\Uploader\ImageUploaderInterface;
 use Sylius\Component\Taxonomy\Repository\TaxonRepositoryInterface;
 use Sylius\Resource\Factory\FactoryInterface;
 use Symfony\Component\Config\Definition\Builder\ArrayNodeDefinition;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\OptionsResolver\OptionsResolver;
@@ -32,6 +32,8 @@ final class ImportTaxonImageFixture extends AbstractFixture
         private readonly TaxonRepositoryInterface $taxonRepository,
         private readonly ImageUploaderInterface $imageUploader,
         private readonly ParameterBagInterface $parameterBag,
+        #[Autowire(param: 'sylius.model.taxon_image.class')]
+        private readonly string $taxonImageClass,
     ) {
         $this->optionsResolver = (new OptionsResolver())
             ->setDefault('custom', [])
@@ -57,7 +59,7 @@ final class ImportTaxonImageFixture extends AbstractFixture
 
     private function getObjectManager(): ObjectManager
     {
-        $manager = $this->managerRegistry->getManagerForClass(TaxonImage::class);
+        $manager = $this->managerRegistry->getManagerForClass($this->taxonImageClass);
 
         if (!$manager instanceof ObjectManager) {
             throw new \RuntimeException('Could not resolve Doctrine manager for TaxonImage.');

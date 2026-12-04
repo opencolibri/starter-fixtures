@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Entity\Customer\Customer;
-use App\Entity\Order\Order;
-use App\Entity\Product\Product;
-use App\Entity\Taxonomy\Taxon;
-use App\Entity\User\ShopUser;
 use Doctrine\ORM\EntityManagerInterface;
 use Sylius\Component\Channel\Repository\ChannelRepositoryInterface;
 use Sylius\Component\Core\Model\ChannelInterface;
+use Sylius\Component\Core\Model\CustomerInterface;
+use Sylius\Component\Core\Model\OrderInterface;
 use Sylius\Component\Core\Model\PaymentMethodInterface;
+use Sylius\Component\Core\Model\ProductInterface;
 use Sylius\Component\Core\Model\ShippingMethodInterface;
+use Sylius\Component\Core\Model\ShopUserInterface;
+use Sylius\Component\Core\Model\TaxonInterface;
 use Sylius\Component\Core\Repository\PaymentMethodRepositoryInterface;
 use Sylius\Component\Core\Repository\ShippingMethodRepositoryInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -168,10 +168,10 @@ final class ResetImportChannelCommand extends Command
             return;
         }
 
-        /** @var ShopUser|null $shopUser */
+        /** @var ShopUserInterface|null $shopUser */
         $shopUser = $this->entityManager->createQueryBuilder()
             ->select('shopUser', 'customer')
-            ->from(ShopUser::class, 'shopUser')
+            ->from(ShopUserInterface::class, 'shopUser')
             ->innerJoin('shopUser.customer', 'customer')
             ->andWhere('customer.email = :email')
             ->setParameter('email', $shopEmail)
@@ -187,7 +187,7 @@ final class ResetImportChannelCommand extends Command
 
         $this->entityManager->remove($shopUser);
 
-        if ($customer instanceof Customer) {
+        if ($customer instanceof CustomerInterface) {
             $this->entityManager->remove($customer);
         }
     }
@@ -196,7 +196,7 @@ final class ResetImportChannelCommand extends Command
     {
         $orders = $this->entityManager->createQueryBuilder()
             ->select('o')
-            ->from(Order::class, 'o')
+            ->from(OrderInterface::class, 'o')
             ->andWhere('o.channel = :channel')
             ->setParameter('channel', $channel)
             ->getQuery()
@@ -213,7 +213,7 @@ final class ResetImportChannelCommand extends Command
         $products = $this->entityManager->createQueryBuilder()
             ->select('p')
             ->distinct()
-            ->from(Product::class, 'p')
+            ->from(ProductInterface::class, 'p')
             ->leftJoin('p.channels', 'channel')
             ->andWhere('channel = :channel OR p.code LIKE :like')
             ->setParameter('channel', $channel)
@@ -231,7 +231,7 @@ final class ResetImportChannelCommand extends Command
     {
         $products = $this->entityManager->createQueryBuilder()
             ->select('p')
-            ->from(Product::class, 'p')
+            ->from(ProductInterface::class, 'p')
             ->andWhere('p.code LIKE :like')
             ->setParameter('like', $prefix . '_%')
             ->getQuery()
@@ -248,7 +248,7 @@ final class ResetImportChannelCommand extends Command
         $orders = $this->entityManager->createQueryBuilder()
             ->select('o')
             ->distinct()
-            ->from(Order::class, 'o')
+            ->from(OrderInterface::class, 'o')
             ->innerJoin('o.items', 'item')
             ->innerJoin('item.variant', 'variant')
             ->innerJoin('variant.product', 'product')
@@ -269,7 +269,7 @@ final class ResetImportChannelCommand extends Command
      */
     private function releaseMenuTaxons(string $prefix): void
     {
-        $fallback = $this->entityManager->getRepository(Taxon::class)->findOneBy(['code' => 'category']);
+        $fallback = $this->entityManager->getRepository(TaxonInterface::class)->findOneBy(['code' => 'category']);
 
         /** @var ChannelInterface $channel */
         foreach ($this->channelRepository->findAll() as $channel) {
@@ -300,7 +300,7 @@ final class ResetImportChannelCommand extends Command
     {
         $taxons = $this->entityManager->createQueryBuilder()
             ->select('taxon')
-            ->from(Taxon::class, 'taxon')
+            ->from(TaxonInterface::class, 'taxon')
             ->andWhere('taxon.code = :root OR taxon.code LIKE :like')
             ->setParameter('root', $prefix . '_category')
             ->setParameter('like', $prefix . '_%')

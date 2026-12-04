@@ -27,6 +27,8 @@ final class ApplicationScaffold
     public const array OWNED_FILES = [
         'src/Command/ResetImportChannelCommand.php',
         'src/Fixture/ImportChannelAccessFixture.php',
+        'src/Fixture/ImportProductPriceFixture.php',
+        'src/Fixture/ImportTaxonImageFixture.php',
         'config/sylius/taxon_images.yaml',
     ];
 
