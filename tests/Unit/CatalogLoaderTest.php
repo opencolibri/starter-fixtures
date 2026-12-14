@@ -79,6 +79,16 @@ final class CatalogLoaderTest extends TestCase
         $this->loader->generate(new Dataset('empty', $path), CatalogTarget::defaultChannel('Empty'));
     }
 
+    public function testOnlyTheDefaultChannelReplacesTheWholeStore(): void
+    {
+        $target = new CatalogTarget('tea', 'Tea', 'TEA', 'tea.app.test');
+        $this->loader->generate($this->dataset(), $target);
+
+        $this->expectExceptionMessage('Only a catalog of the default channel can replace the whole store.');
+
+        $this->loader->load($target, purge: true);
+    }
+
     private function dataset(): Dataset
     {
         $path = $this->directory . '/tea';

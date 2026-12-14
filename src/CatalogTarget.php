@@ -40,6 +40,29 @@ final readonly class CatalogTarget
         return new self(self::DEFAULT_KEY, $name);
     }
 
+    /**
+     * The catalog of a channel: the default one keeps its channel, any other gets a channel of its own, keyed by its
+     * lowercased code (so CELLAR and the demo shop "cellar" of the sales kit are the same catalog).
+     */
+    public static function forChannel(string $channelCode, string $name, ?string $hostname = null): self
+    {
+        $channelCode = strtoupper(trim($channelCode));
+
+        if (!preg_match('/^[A-Z0-9][A-Z0-9_]*$/', $channelCode)) {
+            throw new \InvalidArgumentException(\sprintf('Invalid channel code "%s": use letters, digits and "_".', $channelCode));
+        }
+
+        if (self::DEFAULT_CHANNEL === $channelCode) {
+            return self::defaultChannel($name);
+        }
+
+        if (self::DEFAULT_KEY === strtolower($channelCode)) {
+            throw new \InvalidArgumentException(\sprintf('Channel code "%s" is reserved: its codes would mix with the catalog of the default channel.', $channelCode));
+        }
+
+        return new self(strtolower($channelCode), $name, $channelCode, $hostname);
+    }
+
     public function isDefaultChannel(): bool
     {
         return self::DEFAULT_CHANNEL === $this->channelCode;

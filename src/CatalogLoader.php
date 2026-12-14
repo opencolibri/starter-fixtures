@@ -22,6 +22,9 @@ final readonly class CatalogLoader
 {
     public const string SUITE = 'import';
 
+    /** The suite setting up an empty store (config/sylius/fixtures/app.php): it purges the database first. */
+    public const string BASE_SUITE = 'app';
+
     /** Sub-directory of a catalog's fixtures holding the ones of the fixtures extensions. */
     public const string EXTENSIONS_DIR = 'extensions';
 
@@ -102,18 +105,25 @@ final readonly class CatalogLoader
     /**
      * Replaces the catalog in the database: removes what a previous load created (the dedicated channel, or the
      * prefixed catalog of the default channel), then loads the suite.
+     *
+     * With $purge (the default channel only), starts from an empty store instead: the base suite purges the database
+     * and sets the shop up (locales, channel, taxes, payment and shipping methods, users) before the catalog loads.
      */
-    public function load(CatalogTarget $target): void
+    public function load(CatalogTarget $target, bool $purge = false): void
     {
         if (!$this->isGenerated($target)) {
             throw new \RuntimeException(\sprintf('No fixtures generated for catalog "%s".', $target->key));
+        }
+
+        if ($purge && !$target->isDefaultChannel()) {
+            throw new \InvalidArgumentException('Only a catalog of the default channel can replace the whole store.');
         }
 
         ApplicationScaffold::ensure($this->app);
         $this->writeSuite($target);
         // The suite changed: rebuild the container so neither the CLI nor the storefront uses a stale one.
         $this->clearCache();
-        Runner::run($this->app, $target->resetCommand());
+        Runner::run($this->app, $purge ? 'php bin/console sylius:fixtures:load ' . self::BASE_SUITE . ' -n' : $target->resetCommand());
         Runner::run($this->app, 'php bin/console sylius:fixtures:load ' . self::SUITE . ' -n');
     }
 

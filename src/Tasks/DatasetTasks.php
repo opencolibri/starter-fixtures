@@ -15,10 +15,12 @@ use OpenColibri\Starter\Core\Dataset\Datasets;
 use OpenColibri\Starter\Fixtures\CatalogLoader;
 use OpenColibri\Starter\Fixtures\CatalogTarget;
 
+use function Castor\input;
 use function Castor\io;
 
 /**
- * Lists the datasets, and loads one into the default channel of the shop. See docs/datasets/index.md.
+ * Lists the datasets, and loads one: as a whole new store, or as the catalog of one channel. See
+ * docs/datasets/index.md.
  */
 final readonly class DatasetTasks
 {
@@ -40,34 +42,56 @@ final readonly class DatasetTasks
         ];
 
         yield [
-            'task' => new AsTask('load', 'sylius:dataset', 'Load a dataset into the default channel, replacing the catalog loaded before'),
+            'task' => new AsTask('load', 'sylius:dataset', 'Load a dataset: a whole new store, or the catalog of one channel'),
             /** @phpstan-ignore-next-line  */
             'function' => #[AsApi(async: true, lock: 'sylius:database')] function (
                 #[AsArgument(description: 'Dataset slug (see sylius:dataset:list)')]
                 ?string $dataset = null,
+                #[AsOption(description: 'Only replace the catalog of this channel and keep the rest of the shop: WEB_STORE (the default channel) or the code of a channel of its own, created if needed')]
+                ?string $channel = null,
+                #[AsOption(description: 'Hostname of a channel of its own (default: <channel>.<domain>)')]
+                ?string $hostname = null,
                 #[AsOption(description: 'Maximum number of products')]
                 ?int $limit = null,
+                #[AsOption(description: 'Replace the whole store without asking (without --channel)')]
+                bool $yes = false,
             ): void {
-                $this->run(function () use ($dataset, $limit): void {
+                $this->run(function () use ($dataset, $channel, $hostname, $limit, $yes): void {
                     $dataset = Datasets::get($dataset ?? io()->choice('Which dataset would you like to load?', array_keys(Datasets::all())));
-                    $target = CatalogTarget::defaultChannel($dataset->name());
+                    $purge = null === $channel || '' === trim($channel);
+                    $target = $purge
+                        ? CatalogTarget::defaultChannel($dataset->name())
+                        : CatalogTarget::forChannel($channel, $dataset->name(), $hostname ?? $this->hostname($channel));
+
+                    if ($purge && !$yes && !(input()->isInteractive() && io()->confirm(\sprintf('Replace the whole store with the %s dataset? Orders, customers and channel settings are deleted.', $dataset->slug), false))) {
+                        throw new ProblemException('Nothing changed. Pass --yes to replace the whole store, or --channel=WEB_STORE to only replace the catalog of the default channel.');
+                    }
+
                     $loader = new CatalogLoader($this->app);
 
-                    io()->title(\sprintf('Loading dataset %s into the default channel', $dataset->slug));
+                    io()->title(match (true) {
+                        $purge => \sprintf('Loading dataset %s into a new store', $dataset->slug),
+                        $target->isDefaultChannel() => \sprintf('Loading dataset %s into the default channel', $dataset->slug),
+                        default => \sprintf('Loading dataset %s into channel %s (%s)', $dataset->slug, $target->channelCode, $target->hostname ?? 'no hostname'),
+                    });
                     $loader->generate($dataset, $target, $limit);
-                    $loader->load($target);
+                    $loader->load($target, $purge);
                     io()->success(\sprintf('Dataset %s loaded.', $dataset->slug));
                 });
             },
         ];
 
         yield [
-            'task' => new AsTask('unload', 'sylius:dataset', 'Remove the catalog loaded by sylius:dataset:load from the default channel'),
+            'task' => new AsTask('unload', 'sylius:dataset', 'Remove the catalog loaded by sylius:dataset:load'),
             /** @phpstan-ignore-next-line  */
-            'function' => #[AsApi(async: true, lock: 'sylius:database')] function (): void {
-                $this->run(function (): void {
-                    (new CatalogLoader($this->app))->unload(CatalogTarget::defaultChannel('Catalog'));
-                    io()->success('Catalog removed from the default channel.');
+            'function' => #[AsApi(async: true, lock: 'sylius:database')] function (
+                #[AsOption(description: 'The channel of the catalog: WEB_STORE (the default) keeps the channel, any other one is removed with it')]
+                string $channel = CatalogTarget::DEFAULT_CHANNEL,
+            ): void {
+                $this->run(function () use ($channel): void {
+                    $target = CatalogTarget::forChannel($channel, 'Catalog');
+                    (new CatalogLoader($this->app))->unload($target);
+                    io()->success($target->isDefaultChannel() ? 'Catalog removed from the default channel.' : \sprintf('Channel %s and its catalog removed.', $target->channelCode));
                 });
             },
         ];
@@ -100,6 +124,13 @@ final readonly class DatasetTasks
             \sprintf('%d/%d', $dataset['imageCount'], $dataset['productCount']),
             (string) $dataset['collectionCount'],
         ], $datasets));
+    }
+
+    private function hostname(string $channel): ?string
+    {
+        $domain = trim((string) $this->app->domain());
+
+        return '' !== $domain ? strtolower(str_replace('_', '-', trim($channel))) . '.' . $domain : null;
     }
 
     /**
