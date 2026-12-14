@@ -7,12 +7,15 @@ namespace OpenColibri\Starter\Fixtures;
 use OpenColibri\Starter\Core\App;
 use OpenColibri\Starter\Core\Storefront\Brand;
 use OpenColibri\Starter\Core\Storefront\Hero;
+use OpenColibri\Starter\Core\Util\ConsoleCommand;
 use OpenColibri\Starter\Core\Util\Database;
 use OpenColibri\Starter\Core\Util\Log;
 use OpenColibri\Starter\Core\Util\Runner;
 use OpenColibri\Starter\Core\Util\Yaml;
 use OpenColibri\Starter\Fixtures\Extension\FixturesExtensions;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 use Symfony\Component\Yaml\Exception\ParseException;
 use Symfony\Component\Yaml\Yaml as YamlParser;
 
@@ -23,9 +26,11 @@ use Symfony\Component\Yaml\Yaml as YamlParser;
  */
 final class ApplicationScaffold
 {
-    /** Files owned by this package (not meant to be customized), kept up to date in deployed applications. */
+    /**
+     * Files owned by this package (not meant to be customized), kept up to date in deployed applications. Its console
+     * commands (src/Command/) too, wherever the application keeps them (Core\Util\ConsoleCommand).
+     */
     public const array OWNED_FILES = [
-        'src/Command/ResetImportChannelCommand.php',
         'src/Fixture/ImportChannelAccessFixture.php',
         'src/Fixture/ImportProductPriceFixture.php',
         'src/Fixture/ImportTaxonImageFixture.php',
@@ -59,7 +64,10 @@ final class ApplicationScaffold
         }
 
         Log::comment('Deploying the catalog fixtures into the Sylius application...');
-        (new Filesystem())->mirror(self::resourcesDir(), $app->directory(), options: ['override' => false]);
+        $files = (new Finder())->files()->ignoreDotFiles(false)->in(self::resourcesDir())
+            ->filter(static fn(SplFileInfo $file): bool => !ConsoleCommand::isShipped($file->getRelativePathname()));
+        (new Filesystem())->mirror(self::resourcesDir(), $app->directory(), $files, ['override' => false]);
+        ConsoleCommand::installShipped($app, self::resourcesDir());
 
         Hero::install($app);
         Brand::install($app);
@@ -102,6 +110,8 @@ final class ApplicationScaffold
                 Log::comment(\sprintf('Updated %s.', $file));
             }
         }
+
+        ConsoleCommand::installShipped($app, self::resourcesDir());
 
         // Applications deployed before the taxon images got their own file.
         if (is_file($app->directory() . '/config/packages/_sylius.yaml')) {
